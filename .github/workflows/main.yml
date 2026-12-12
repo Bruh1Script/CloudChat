@@ -1,26 +1,19 @@
-name: Build & Deploy CloudChat IPA
+name: Build CloudChat IPA
 
 on:
   workflow_dispatch:
   push:
     branches: [ main ]
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
 jobs:
-  deploy-web:
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build-ipa:
+    runs-on: macos-latest
     steps:
-      - name: Generate Zero-Local Chat UI
+      - name: Build CloudChat HTML, Swift Wrapper, and IPA
         run: |
-          mkdir -p public
-          cat << 'EOF' > public/index.html
+          mkdir -p src build/Payload/CloudChat.app
+
+          cat << 'EOF' > build/Payload/CloudChat.app/index.html
           <!DOCTYPE html>
           <html lang="en">
           <head>
@@ -233,27 +226,7 @@ jobs:
           </html>
           EOF
 
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload Pages Artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: public
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
-
-  build-ipa:
-    needs: deploy-web
-    runs-on: macos-latest
-    steps:
-      - name: Generate Swift & Plist + Compile IPA
-        run: |
-          mkdir -p src build/Payload/CloudChat.app
-
-          cat << EOF > src/AppDelegate.swift
+          cat << 'EOF' > src/AppDelegate.swift
           import UIKit
           import WebKit
 
@@ -282,8 +255,8 @@ jobs:
                   win.makeKeyAndVisible()
                   self.window = win
 
-                  if let url = URL(string: "${{ needs.deploy-web.outputs.page_url }}") {
-                      webView.load(URLRequest(url: url))
+                  if let htmlURL = Bundle.main.url(forResource: "index", withExtension: "html") {
+                      webView.loadFileURL(htmlURL, allowingReadAccessTo: htmlURL.deletingLastPathComponent())
                   }
                   return true
               }
